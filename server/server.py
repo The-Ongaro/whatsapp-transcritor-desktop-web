@@ -123,7 +123,25 @@ async def transcribe(request: Request, model: str | None = None):
     return {"text": text, "duration": duration, "elapsed": elapsed, "model": model_name}
 
 
+def transcribe_bytes(audio: bytes):
+    """Usado pela ponte do WhatsApp Desktop (app_bridge.py)."""
+    if len(audio) > MAX_BYTES:
+        raise ValueError("Áudio grande demais")
+    samples = decode_audio(audio)
+    print(f"[app] Recebido: {len(audio) / 1024:.0f} KB, {len(samples) / 16000:.1f}s de áudio", flush=True)
+    text, _duration, elapsed = run_transcription(samples, DEFAULT_MODEL)
+    print(f"[app] [{DEFAULT_MODEL}] transcrito em {elapsed:.1f}s ({len(text)} caracteres)", flush=True)
+    return text, elapsed
+
+
 if __name__ == "__main__":
     import uvicorn
+
+    # Ponte com o WhatsApp Desktop. WT_DEBUG_PORT=0 desliga.
+    debug_port = int(os.environ.get("WT_DEBUG_PORT", "9333"))
+    if debug_port:
+        from app_bridge import Bridge
+
+        Bridge(debug_port, transcribe_bytes, health).start()
 
     uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("WT_PORT", "8765")), log_level="warning")

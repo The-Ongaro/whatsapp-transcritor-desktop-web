@@ -1,44 +1,109 @@
 # WhatsApp Transcritor (local)
 
-Transcreve mensagens de voz do **WhatsApp Web** usando o Whisper rodando no seu PC.
+Transcreve mensagens de voz do WhatsApp usando o Whisper rodando no seu PC.
+Funciona no **navegador** (WhatsApp Web) e no **app do Windows** (WhatsApp Desktop).
 Nenhum áudio sai do computador.
 
 ```
-web.whatsapp.com ──(extensão)──► http://127.0.0.1:8765 ──► faster-whisper (CPU)
+web.whatsapp.com ──(extensão)────────────► http://127.0.0.1:8765 ──► faster-whisper (CPU)
+WhatsApp Desktop ──(DevTools, porta 9333)─► servidor local
 ```
+
+## Instalação (só na primeira vez)
+
+Precisa de **Python 3.12** e **Node.js**. Na pasta do projeto:
+
+```powershell
+npm run setup
+```
+
+## Como usar
+
+Nos dois casos, primeiro **ligue o servidor** na pasta do projeto e espere aparecer "Servidor pronto"
+(para desligar, use Ctrl+C):
+
+```powershell
+npm start
+```
+
+> Se o PowerShell disser que "a execução de scripts foi desabilitada", use `npm.cmd start`
+> ou rode uma vez `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`.
+
+Cada mensagem de voz ganha um botão **Transcrever**. Depois de transcrever, **Ocultar** / **Mostrar**
+esconde ou mostra o texto (a escolha fica salva para cada mensagem) e **Refazer** transcreve de novo.
+
+### No navegador (WhatsApp Web)
+
+1. Instale a extensão (só na primeira vez):
+   - Abra `brave://extensions`, `edge://extensions` ou `chrome://extensions`.
+   - Ative o **Modo de desenvolvedor**.
+   - Clique em **Carregar sem compactação** e selecione a pasta `extension`.
+2. Abra o `web.whatsapp.com` (ou recarregue, se já estiver aberto).
+
+### No app (WhatsApp Desktop para Windows)
+
+O app é o WhatsApp Web dentro de um WebView2. O servidor se conecta a ele pela porta de
+depuração e injeta os mesmos botões da extensão (`server/app_bridge.py`). Não precisa instalar a extensão.
+
+1. Ative a depuração **só para o WhatsApp** (só na primeira vez). Rode num **PowerShell como administrador**:
+
+   ```powershell
+   New-Item 'HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments' -Force | Out-Null; New-ItemProperty 'HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments' -Name 'WhatsApp.Root.exe' -Value '--remote-debugging-port=9333' -Force
+   ```
+
+2. Feche o WhatsApp por completo (inclusive o ícone perto do relógio) e abra de novo:
+
+   ```powershell
+   Stop-Process -Name WhatsApp.Root -Force
+   ```
+
+3. Com o `npm start` rodando, o terminal mostra "WhatsApp Desktop conectado: botões injetados no app."
+
+**Desativar:** `Remove-ItemProperty 'HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments' -Name 'WhatsApp.Root.exe'`
+
+Atenção: com a depuração ligada, qualquer programa do seu PC consegue controlar o WhatsApp
+pela porta 9333. A porta não fica aberta para a rede, só para o próprio computador.
+
+### Navegador e app ao mesmo tempo
+
+Funciona: o mesmo `npm start` atende os dois. Cada um guarda o próprio histórico
+(a extensão no armazenamento dela, o app no `localStorage` do próprio app), e as transcrições
+são feitas uma por vez.
 
 ## Estrutura
 
-- `server/`: servidor Python (FastAPI + faster-whisper). Escuta só em `127.0.0.1:8765`.
+- `server/server.py`: servidor Python (FastAPI + faster-whisper). Escuta só em `127.0.0.1:8765`.
+- `server/app_bridge.py`: ponte com o WhatsApp Desktop.
+- `server/app_recorder.py`: plano B para o app (janela que grava o som do PC).
 - `extension/`: extensão Manifest V3 para Brave, Edge e Chrome.
 
-## Uso
+Para mudar os botões, edite `extension/content.js` e `extension/content.css`. Esses arquivos valem
+**para o navegador e para o app**. Depois de editar:
 
-0. **Instalação** (só na primeira vez, precisa de Python 3.12 e Node.js): na pasta do projeto, rode `npm run setup`.
-1. **Ligue o servidor:** na pasta do projeto, rode `npm start` e espere aparecer "Servidor pronto". Para desligar, use Ctrl+C.
-2. **Instale a extensão** (só na primeira vez):
-   - Brave: abra `brave://extensions`. Edge: `edge://extensions`. Chrome: `chrome://extensions`.
-   - Ative o **Modo de desenvolvedor**.
-   - Clique em **Carregar sem compactação** e selecione a pasta `extension`.
-3. Abra o `web.whatsapp.com` ou recarregue a página se já estiver aberta.
-4. Cada mensagem de voz ganha um botão **📝 Transcrever**.
-   - Plano B: o botão verde flutuante 📝 transcreve o **último áudio que você tocou**.
+- **App:** reinicie o `npm start` e reabra o WhatsApp Desktop.
+- **Navegador:** clique no ↻ da extensão e recarregue o WhatsApp Web.
 
-As transcrições ficam salvas na extensão. Para apagá-las, use o popup da extensão.
+## Plano B: janela de gravação
+
+Se a ponte com o app quebrar, com o servidor ligado rode `npm run app` em outro terminal.
+Clique em **Gravar**, dê play no áudio no WhatsApp e, quando terminar, clique em **Parar e transcrever**.
+A janela grava o que sai na saída de som padrão, então evite outros sons tocando ao mesmo tempo.
+Nela, o texto não fica salvo.
 
 ## Configuração (variáveis de ambiente)
 
 No PowerShell: `$env:WT_MODEL="small"; npm start`
 
-| Variável      | Padrão           | Observação |
-|---------------|------------------|------------|
-| `WT_MODEL`    | `large-v3-turbo` | `small` é bem mais rápido, com qualidade menor |
-| `WT_LANGUAGE` | `pt`             | vazio = detecção automática |
-| `WT_THREADS`  | nº de núcleos    | |
-| `WT_PROMPT`   | (vazio)          | texto de contexto para o Whisper; pode fazer o modelo inventar frases |
-| `WT_PORT`     | `8765`           | se mudar, ajuste também `extension/background.js` e o `manifest.json` |
+| Variável        | Padrão           | Observação |
+|-----------------|------------------|------------|
+| `WT_MODEL`      | `large-v3-turbo` | `small` é bem mais rápido, com qualidade menor |
+| `WT_LANGUAGE`   | `pt`             | vazio = detecção automática |
+| `WT_THREADS`    | nº de núcleos    | |
+| `WT_PROMPT`     | (vazio)          | texto de contexto para o Whisper; pode fazer o modelo inventar frases |
+| `WT_PORT`       | `8765`           | se mudar, ajuste também `extension/background.js` e o `manifest.json` |
+| `WT_DEBUG_PORT` | `9333`           | porta do WhatsApp Desktop; `0` desliga a ponte |
 
 ## Se os botões sumirem
 
 O WhatsApp muda o HTML de vez em quando. Ajuste os seletores em `PLAY_SELECTORS`
-no início de `extension/content.js`. O botão flutuante continua funcionando mesmo nesse caso.
+no início de `extension/content.js`.

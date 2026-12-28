@@ -2,7 +2,6 @@
 // WhatsApp Web já baixou e descriptografou. Conversa com content.js via postMessage.
 (() => {
   const audioBlobs = new Map(); // blob URL -> Blob
-  let lastSrc = null;
   let pendingCapture = null; // { id, timer }
 
   const origCreateObjectURL = URL.createObjectURL;
@@ -16,8 +15,7 @@
 
   const origRevoke = URL.revokeObjectURL;
   URL.revokeObjectURL = function (url) {
-    // Mantém o blob do último áudio tocado para o botão "último áudio".
-    if (url !== lastSrc) audioBlobs.delete(url);
+    audioBlobs.delete(url);
     return origRevoke.apply(this, arguments);
   };
 
@@ -51,7 +49,6 @@
     try { el.currentTime = 0; } catch (_) {}
     restore();
     if (!src) return reply({ type: "error", id: req.id, error: "Não encontrei a origem do áudio." });
-    lastSrc = src;
     try {
       const buffer = await readAudio(src);
       reply({ type: "audio", id: req.id, buffer }, [buffer]);
@@ -82,7 +79,6 @@
       capture(el, req, restore);
       return p;
     }
-    waitForSrc(this, 5000).then((src) => { if (src) lastSrc = src; });
     return origPlay.apply(this, arguments);
   };
 
@@ -100,14 +96,6 @@
       }, 20000);
       pendingCapture = { id, timer };
       reply({ type: "armed", id });
-    } else if (type === "last-played") {
-      if (!lastSrc) return reply({ type: "error", id, error: "Nenhum áudio tocado ainda. Dê play em um áudio primeiro." });
-      try {
-        const buffer = await readAudio(lastSrc);
-        reply({ type: "audio", id, buffer }, [buffer]);
-      } catch (e) {
-        reply({ type: "error", id, error: "Falha ao ler o último áudio: " + e.message });
-      }
     }
   });
 })();

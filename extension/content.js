@@ -73,9 +73,21 @@ function showResult(box, text, isError) {
   }
 }
 
-async function onTranscribeClick(container, btn, box) {
+// Oculta ou mostra a transcrição e lembra a escolha por mensagem.
+function setCollapsed(box, toggle, msgId, collapsed, save) {
+  box.classList.toggle("wt-hidden", collapsed);
+  toggle.textContent = collapsed ? "👁 Mostrar" : "Ocultar";
+  toggle.classList.remove("wt-hidden");
+  if (save && msgId) {
+    if (collapsed) chrome.storage.local.set({ ["h:" + msgId]: true });
+    else chrome.storage.local.remove("h:" + msgId);
+  }
+}
+
+async function onTranscribeClick(container, btn, box, toggle) {
   const msgId = container.getAttribute("data-id");
   btn.disabled = true;
+  toggle.classList.add("wt-hidden");
   box.className = "wt-result wt-loading";
   box.textContent = "Capturando áudio...";
   try {
@@ -87,6 +99,7 @@ async function onTranscribeClick(container, btn, box) {
     showResult(box, text, false);
     if (msgId) chrome.storage.local.set({ ["t:" + msgId]: text });
     markDone(btn);
+    setCollapsed(box, toggle, msgId, false, true);
   } catch (e) {
     showResult(box, "Erro: " + e.message, true);
   }
@@ -109,23 +122,32 @@ function decorate(container) {
   const btn = document.createElement("button");
   btn.className = "wt-btn";
   btn.textContent = "📝 Transcrever";
+  const toggle = document.createElement("button");
+  toggle.className = "wt-btn wt-toggle wt-hidden";
   const box = document.createElement("div");
   box.className = "wt-result wt-hidden";
-  wrap.append(btn, box);
+  wrap.append(btn, toggle, box);
   bubble.appendChild(wrap);
+
+  const msgId = container.getAttribute("data-id");
 
   btn.addEventListener("click", (e) => {
     e.stopPropagation();
-    onTranscribeClick(container, btn, box);
+    onTranscribeClick(container, btn, box, toggle);
   });
 
-  const msgId = container.getAttribute("data-id");
+  toggle.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setCollapsed(box, toggle, msgId, !box.classList.contains("wt-hidden"), true);
+  });
+
   if (msgId) {
-    chrome.storage.local.get("t:" + msgId).then((r) => {
+    chrome.storage.local.get(["t:" + msgId, "h:" + msgId]).then((r) => {
       const cached = r["t:" + msgId];
       if (cached) {
         showResult(box, cached, false);
         markDone(btn);
+        setCollapsed(box, toggle, msgId, !!r["h:" + msgId], false);
       }
     });
   }
@@ -143,36 +165,3 @@ new MutationObserver(() => {
   scan.t = setTimeout(scan, 300);
 }).observe(document.body, { childList: true, subtree: true });
 scan();
-
-// ---------- Botão flutuante: "transcrever último áudio tocado" ----------
-// Plano B que funciona mesmo se o WhatsApp mudar o HTML das mensagens.
-
-const fab = document.createElement("button");
-fab.className = "wt-fab";
-fab.title = "Transcrever o último áudio que você tocou";
-fab.textContent = "📝";
-const panel = document.createElement("div");
-panel.className = "wt-panel wt-hidden";
-document.body.append(fab, panel);
-
-fab.addEventListener("click", async () => {
-  panel.classList.remove("wt-hidden");
-  panel.className = "wt-panel wt-loading";
-  panel.textContent = "Transcrevendo último áudio...";
-  try {
-    const buffer = await askPage("last-played", newId());
-    const text = await transcribeBuffer(buffer);
-    panel.className = "wt-panel";
-    showResult(panel, text, false);
-    panel.classList.add("wt-panel");
-  } catch (e) {
-    panel.className = "wt-panel";
-    showResult(panel, "Erro: " + e.message, true);
-    panel.classList.add("wt-panel");
-  }
-  const close = document.createElement("button");
-  close.className = "wt-close";
-  close.textContent = "×";
-  close.onclick = () => panel.classList.add("wt-hidden");
-  panel.prepend(close);
-});

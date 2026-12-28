@@ -5,6 +5,7 @@
   "description": "Transcreve mensagens de voz do WhatsApp Web localmente com Whisper.",
   "scripts": {
     "start": "server\\.venv\\Scripts\\python.exe server\\server.py",
+    "app": "server\\.venv\\Scripts\\python.exe server\\app_recorder.py",
     "setup": "python -m venv server\\.venv && server\\.venv\\Scripts\\python.exe -m pip install -r server\\requirements.txt"
   }
 }

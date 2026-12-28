@@ -16,6 +16,7 @@
 .wt-btn:hover { background: rgba(255, 255, 255, 0.9); }
 .wt-btn:disabled { opacity: 0.5; cursor: wait; }
 .wt-btn.wt-redo { font-size: 11px; opacity: 0.7; }
+.wt-btn.wt-toggle { font-size: 11px; margin-left: 4px; }
 
 .wt-result {
   position: relative;
@@ -46,53 +47,8 @@
   padding: 0;
 }
 
-.wt-fab {
-  position: fixed;
-  right: 18px;
-  bottom: 90px;
-  z-index: 9999;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: none;
-  background: #25d366;
-  font-size: 18px;
-  cursor: pointer;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-}
-
-.wt-panel {
-  position: fixed;
-  right: 18px;
-  bottom: 140px;
-  z-index: 9999;
-  width: 340px;
-  max-height: 50vh;
-  overflow: auto;
-  padding: 12px 28px 12px 12px;
-  border-radius: 8px;
-  background: #fff;
-  color: #111b21;
-  font-size: 14px;
-  line-height: 1.4;
-  white-space: pre-wrap;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-}
-
-.wt-close {
-  position: absolute;
-  top: 4px;
-  right: 6px;
-  border: none;
-  background: none;
-  font-size: 18px;
-  cursor: pointer;
-  color: #667781;
-}
-
 @media (prefers-color-scheme: dark) {
   .wt-btn { background: rgba(255, 255, 255, 0.12); color: #e9edef; border-color: rgba(255, 255, 255, 0.2); }
   .wt-result { background: rgba(255, 255, 255, 0.06); }
-  .wt-panel { background: #233138; color: #e9edef; }
   .wt-copy { color: #53bdeb; }
 }

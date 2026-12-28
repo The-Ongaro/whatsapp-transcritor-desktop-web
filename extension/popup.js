@@ -16,6 +16,6 @@ chrome.runtime.sendMessage({ type: "health" }, (r) => {
 
 document.getElementById("clear").onclick = async () => {
   const all = await chrome.storage.local.get(null);
-  await chrome.storage.local.remove(Object.keys(all).filter((k) => k.startsWith("t:")));
+  await chrome.storage.local.remove(Object.keys(all).filter((k) => k.startsWith("t:") || k.startsWith("h:")));
   info.textContent = "Transcrições salvas apagadas.";
 };
