@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font: 13px system-ui, sans-serif; width: 260px; margin: 12px; }
+    h1 { font-size: 14px; margin: 0 0 8px; }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: #aaa; }
+    .ok { background: #25d366; } .off { background: #e5534b; }
+    p { margin: 6px 0; color: #555; }
+    button { margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <h1>WhatsApp Transcritor</h1>
+  <div><span id="dot" class="dot"></span><span id="status">Verificando servidor...</span></div>
+  <p id="info"></p>
+  <button id="clear">Limpar transcrições salvas</button>
+  <script src="popup.js"></script>
+</body>
+</html>
