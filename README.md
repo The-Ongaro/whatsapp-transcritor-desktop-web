@@ -9,13 +9,49 @@ web.whatsapp.com ──(extensão)────────────► http:/
 WhatsApp Desktop ──(DevTools, porta 9333)─► servidor local
 ```
 
-## Instalação (só na primeira vez)
+## Instalação (obrigatória, só na primeira vez)
 
-Precisa de **Python 3.12** e **Node.js**. Na pasta do projeto:
+> **Importante:** depois de baixar ou clonar o projeto do GitHub, rode `npm run setup` **antes**
+> do primeiro `npm start`. O ambiente Python (`server\.venv`) não vem no repositório; ele é criado
+> no seu computador por esse comando.
+
+### 1. Pré-requisitos
+
+- **Windows 10 ou 11**
+- **Python 3.12** ([python.org/downloads](https://www.python.org/downloads/)). Na instalação, marque
+  **"Add python.exe to PATH"**. Outras versões do Python não servem.
+- **Node.js** ([nodejs.org](https://nodejs.org/)), usado só para rodar os comandos `npm`
+- Internet e cerca de **3 GB livres** (dependências + modelo do Whisper)
+
+Para conferir, abra um terminal novo e rode `py -3.12 --version` (ou `python --version`)
+e `node --version`.
+
+### 2. Instalar
+
+Abra o PowerShell **na pasta do projeto** e rode:
 
 ```powershell
 npm run setup
 ```
+
+O comando confere se o Python 3.12 está instalado, cria o `server\.venv`, instala as dependências
+e testa o resultado. Ele termina com **"Instalação concluída!"**. Se der erro, a mensagem explica
+o que fazer, e é só rodar `npm run setup` de novo depois.
+
+Na primeira vez que você rodar `npm start`, o modelo do Whisper (~1,5 GB) será baixado.
+Isso acontece uma vez só.
+
+### Problemas comuns
+
+| Mensagem | O que fazer |
+|----------|-------------|
+| `O sistema não pode encontrar o caminho especificado.` | Faltou instalar. Rode `npm run setup`. |
+| `ERRO: o ambiente Python ainda não foi instalado.` | Rode `npm run setup`. |
+| `ERRO: Python 3.12 não foi encontrado.` | Instale o Python 3.12 marcando "Add python.exe to PATH", feche e abra o terminal e rode `npm run setup`. |
+| `ERRO: a instalação está incompleta.` / `está corrompido` | Rode `npm run setup` de novo (ele refaz o que faltou). |
+| `a execução de scripts foi desabilitada` | Use `npm.cmd` no lugar de `npm` (ex.: `npm.cmd run setup`). |
+
+Para conferir a instalação a qualquer momento: `npm run check`.
 
 ## Como usar
 
@@ -76,6 +112,8 @@ são feitas uma por vez.
 - `server/app_bridge.py`: ponte com o WhatsApp Desktop.
 - `server/app_recorder.py`: plano B para o app (janela que grava o som do PC).
 - `extension/`: extensão Manifest V3 para Brave, Edge e Chrome.
+- `scripts/setup.js`: instalação (`npm run setup`).
+- `scripts/check.js`: verificação que roda sozinha antes de `npm start` e `npm run app`.
 
 Para mudar os botões, edite `extension/content.js` e `extension/content.css`. Esses arquivos valem
 **para o navegador e para o app**. Depois de editar:

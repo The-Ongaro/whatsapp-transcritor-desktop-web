@@ -4,8 +4,11 @@
   "private": true,
   "description": "Transcreve mensagens de voz do WhatsApp Web localmente com Whisper.",
   "scripts": {
+    "prestart": "node scripts\\check.js",
     "start": "server\\.venv\\Scripts\\python.exe server\\server.py",
+    "preapp": "node scripts\\check.js",
     "app": "server\\.venv\\Scripts\\python.exe server\\app_recorder.py",
-    "setup": "python -m venv server\\.venv && server\\.venv\\Scripts\\python.exe -m pip install -r server\\requirements.txt"
+    "setup": "node scripts\\setup.js",
+    "check": "node scripts\\check.js"
   }
 }
