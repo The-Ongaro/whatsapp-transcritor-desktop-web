@@ -10,13 +10,13 @@ web.whatsapp.com ──(extensão)──► http://127.0.0.1:8765 ──► fast
 ## Estrutura
 
 - `server/`: servidor Python (FastAPI + faster-whisper). Escuta só em `127.0.0.1:8765`.
-- `extension/`: extensão Manifest V3 para Edge/Chrome.
+- `extension/`: extensão Manifest V3 para Brave, Edge e Chrome.
 
 ## Uso
 
 1. **Ligue o servidor:** dê dois cliques em `server\iniciar-servidor.bat` e espere aparecer "Modelo pronto.".
 2. **Instale a extensão** (só na primeira vez):
-   - Edge: abra `edge://extensions`. Chrome: abra `chrome://extensions`.
+   - Brave: abra `brave://extensions`. Edge: `edge://extensions`. Chrome: `chrome://extensions`.
    - Ative o **Modo de desenvolvedor**.
    - Clique em **Carregar sem compactação** e selecione a pasta `extension`.
 3. Abra o `web.whatsapp.com` ou recarregue a página se já estiver aberta.
