@@ -10,7 +10,7 @@ chrome.runtime.sendMessage({ type: "health" }, (r) => {
   } else {
     dot.className = "dot off";
     status.textContent = "Servidor local desligado";
-    info.textContent = "Rode server\\iniciar-servidor.bat";
+    info.textContent = 'Rode "npm start" na pasta do projeto.';
   }
 });
 

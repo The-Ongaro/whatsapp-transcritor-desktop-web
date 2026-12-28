@@ -14,7 +14,8 @@ web.whatsapp.com ──(extensão)──► http://127.0.0.1:8765 ──► fast
 
 ## Uso
 
-1. **Ligue o servidor:** dê dois cliques em `server\iniciar-servidor.bat` e espere aparecer "Modelo pronto.".
+0. **Instalação** (só na primeira vez, precisa de Python 3.12 e Node.js): na pasta do projeto, rode `npm run setup`.
+1. **Ligue o servidor:** na pasta do projeto, rode `npm start` e espere aparecer "Servidor pronto". Para desligar, use Ctrl+C.
 2. **Instale a extensão** (só na primeira vez):
    - Brave: abra `brave://extensions`. Edge: `edge://extensions`. Chrome: `chrome://extensions`.
    - Ative o **Modo de desenvolvedor**.
@@ -25,13 +26,16 @@ web.whatsapp.com ──(extensão)──► http://127.0.0.1:8765 ──► fast
 
 As transcrições ficam salvas na extensão. Para apagá-las, use o popup da extensão.
 
-## Configuração (variáveis no `iniciar-servidor.bat`)
+## Configuração (variáveis de ambiente)
+
+No PowerShell: `$env:WT_MODEL="small"; npm start`
 
 | Variável      | Padrão           | Observação |
 |---------------|------------------|------------|
 | `WT_MODEL`    | `large-v3-turbo` | `small` é bem mais rápido, com qualidade menor |
 | `WT_LANGUAGE` | `pt`             | vazio = detecção automática |
 | `WT_THREADS`  | nº de núcleos    | |
+| `WT_PROMPT`   | (vazio)          | texto de contexto para o Whisper; pode fazer o modelo inventar frases |
 | `WT_PORT`     | `8765`           | se mudar, ajuste também `extension/background.js` e o `manifest.json` |
 
 ## Se os botões sumirem

@@ -16,7 +16,7 @@ async function transcribe(audioB64) {
       body: fromBase64(audioB64),
     });
   } catch (_) {
-    throw new Error("Servidor local desligado. Rode server\\iniciar-servidor.bat.");
+    throw new Error("Servidor local desligado. Rode \"npm start\" na pasta do projeto.");
   }
   if (!res.ok) throw new Error("Servidor respondeu " + res.status + ": " + (await res.text()));
   return res.json();

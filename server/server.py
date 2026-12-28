@@ -9,6 +9,8 @@ import os
 import threading
 import time
 
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+
 import av
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request
