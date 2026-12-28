@@ -9,20 +9,24 @@ const PLAY_SELECTORS = [
   'button[aria-label="Play voice message"]',
 ].join(",");
 
-const pending = new Map(); // id -> { resolve, reject }
+const listeners = new Map(); // id -> (msg) => void
 
 window.addEventListener("message", (ev) => {
   if (ev.source !== window || !ev.data || ev.data.source !== "wt-page") return;
-  const p = pending.get(ev.data.id);
-  if (!p) return;
-  pending.delete(ev.data.id);
-  if (ev.data.type === "audio") p.resolve(ev.data.buffer);
-  else p.reject(new Error(ev.data.error));
+  const cb = listeners.get(ev.data.id);
+  if (cb) cb(ev.data);
 });
 
-function askPage(type, id) {
+// Pede um áudio ao page-hook. onArmed é chamado quando a captura está pronta
+// (só então é seguro clicar no play, senão o áudio toca normalmente).
+function askPage(type, id, onArmed) {
   return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject });
+    listeners.set(id, (msg) => {
+      if (msg.type === "armed") return onArmed && onArmed();
+      listeners.delete(id);
+      if (msg.type === "audio") resolve(msg.buffer);
+      else reject(new Error(msg.error));
+    });
     window.postMessage({ source: "wt-content", type, id }, location.origin);
   });
 }
@@ -77,19 +81,22 @@ async function onTranscribeClick(container, btn, box) {
   try {
     const playBtn = findPlayButton(container);
     if (!playBtn) throw new Error("Botão de play não encontrado (o áudio está tocando?).");
-    const id = newId();
-    const audioPromise = askPage("arm-capture", id);
-    playBtn.click();
-    const buffer = await audioPromise;
+    const buffer = await askPage("arm-capture", newId(), () => playBtn.click());
     box.textContent = "Transcrevendo...";
     const text = await transcribeBuffer(buffer);
     showResult(box, text, false);
     if (msgId) chrome.storage.local.set({ ["t:" + msgId]: text });
-    btn.remove();
+    markDone(btn);
   } catch (e) {
     showResult(box, "Erro: " + e.message, true);
-    btn.disabled = false;
   }
+  btn.disabled = false;
+}
+
+// Depois de transcrito, o botão vira "refazer" (útil para tentar com o modelo preciso).
+function markDone(btn) {
+  btn.textContent = "↻ Refazer";
+  btn.classList.add("wt-redo");
 }
 
 function decorate(container) {
@@ -118,7 +125,7 @@ function decorate(container) {
       const cached = r["t:" + msgId];
       if (cached) {
         showResult(box, cached, false);
-        btn.remove();
+        markDone(btn);
       }
     });
   }

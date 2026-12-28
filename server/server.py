@@ -6,22 +6,42 @@ Escuta apenas em 127.0.0.1 — nada sai do computador.
 
 import io
 import os
+import threading
 import time
 
 import av
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from faster_whisper import WhisperModel
 
-MODEL_NAME = os.environ.get("WT_MODEL", "large-v3-turbo")
+DEFAULT_MODEL = os.environ.get("WT_MODEL", "large-v3-turbo")
+ALLOWED_MODELS = {"small", "medium", "large-v3-turbo", "large-v3"}
 LANGUAGE = os.environ.get("WT_LANGUAGE", "pt")
 CPU_THREADS = int(os.environ.get("WT_THREADS", str(os.cpu_count() or 4)))
 MAX_BYTES = 50 * 1024 * 1024
 
-print(f"Carregando modelo '{MODEL_NAME}' (primeira vez faz download)...", flush=True)
-model = WhisperModel(MODEL_NAME, device="cpu", compute_type="int8", cpu_threads=CPU_THREADS)
-print("Modelo pronto.", flush=True)
+# Texto opcional de contexto para o Whisper. Desligado por padrão: em áudios curtos
+# ou com ruído ele faz o modelo inventar frases.
+INITIAL_PROMPT = os.environ.get("WT_PROMPT", "")
+
+_models: dict[str, WhisperModel] = {}
+_models_lock = threading.Lock()
+_run_lock = threading.Lock()  # um áudio por vez: usar todos os núcleos em cada um é mais rápido
+
+
+def get_model(name: str) -> WhisperModel:
+    with _models_lock:
+        if name not in _models:
+            print(f"Carregando modelo '{name}' (primeira vez faz download)...", flush=True)
+            _models[name] = WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=CPU_THREADS)
+            print(f"Modelo '{name}' pronto.", flush=True)
+        return _models[name]
+
+
+get_model(DEFAULT_MODEL)
+print("Servidor pronto em http://127.0.0.1:8765", flush=True)
 
 app = FastAPI(title="WhatsApp Transcritor")
 
@@ -49,16 +69,40 @@ def decode_audio(data: bytes, sampling_rate: int = 16000) -> np.ndarray:
     return np.concatenate(chunks).astype(np.float32) / 32768.0
 
 
+def run_transcription(samples: np.ndarray, model_name: str):
+    model = get_model(model_name)
+    with _run_lock:
+        started = time.perf_counter()
+        segments, info = model.transcribe(
+            samples,
+            language=LANGUAGE or None,
+            beam_size=5,
+            initial_prompt=INITIAL_PROMPT or None,
+            # Não "puxa" o texto anterior para o próximo trecho: evita frases inventadas em loop.
+            condition_on_previous_text=False,
+            vad_filter=True,
+        )
+        # Descarta trechos que o próprio modelo acha que não são fala.
+        text = " ".join(
+            s.text.strip() for s in segments if not (s.no_speech_prob > 0.6 and s.avg_logprob < -1.0)
+        ).strip()
+        return text, info.duration, time.perf_counter() - started
+
+
 @app.get("/health")
 def health():
-    return {"status": "ok", "model": MODEL_NAME, "language": LANGUAGE}
+    return {"status": "ok", "model": DEFAULT_MODEL, "loaded": sorted(_models), "language": LANGUAGE}
 
 
 @app.post("/transcribe")
-async def transcribe(request: Request):
+async def transcribe(request: Request, model: str | None = None):
     origin = request.headers.get("origin", "")
     if origin and not origin.startswith("chrome-extension://"):
         raise HTTPException(status_code=403, detail="Origem não permitida")
+
+    model_name = model or DEFAULT_MODEL
+    if model_name not in ALLOWED_MODELS:
+        raise HTTPException(status_code=400, detail=f"Modelo inválido: {model_name}")
 
     audio = await request.body()
     if not audio:
@@ -71,18 +115,10 @@ async def transcribe(request: Request):
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Não consegui decodificar o áudio: {e}")
 
-    started = time.perf_counter()
-    segments, info = model.transcribe(
-        samples,
-        language=LANGUAGE or None,
-        beam_size=5,
-        vad_filter=True,
-    )
-    text = " ".join(s.text.strip() for s in segments).strip()
-    elapsed = time.perf_counter() - started
-
-    print(f"Transcrito {info.duration:.1f}s de áudio em {elapsed:.1f}s", flush=True)
-    return {"text": text, "duration": info.duration, "elapsed": elapsed}
+    print(f"Recebido: {len(audio) / 1024:.0f} KB, {len(samples) / 16000:.1f}s de áudio", flush=True)
+    text, duration, elapsed = await run_in_threadpool(run_transcription, samples, model_name)
+    print(f"[{model_name}] transcrito em {elapsed:.1f}s ({len(text)} caracteres)", flush=True)
+    return {"text": text, "duration": duration, "elapsed": elapsed, "model": model_name}
 
 
 if __name__ == "__main__":

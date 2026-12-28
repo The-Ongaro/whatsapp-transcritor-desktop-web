@@ -44,12 +44,12 @@
     });
   }
 
-  async function capture(el, req) {
+  async function capture(el, req, restore) {
     const src = await waitForSrc(el, 5000);
     // Para a reprodução que nós mesmos disparamos.
     el.pause();
     try { el.currentTime = 0; } catch (_) {}
-    el.muted = false;
+    restore();
     if (!src) return reply({ type: "error", id: req.id, error: "Não encontrei a origem do áudio." });
     lastSrc = src;
     try {
@@ -66,9 +66,20 @@
       const req = pendingCapture;
       pendingCapture = null;
       clearTimeout(req.timer);
-      this.muted = true;
-      const p = origPlay.apply(this, arguments);
-      capture(this, req);
+      const el = this;
+      const { muted, volume } = el;
+      el.muted = true;
+      el.volume = 0;
+      // Pausa no primeiro instante de reprodução, antes de qualquer som chegar à saída.
+      const stopEarly = () => { el.pause(); try { el.currentTime = 0; } catch (_) {} };
+      el.addEventListener("playing", stopEarly, { once: true });
+      const restore = () => {
+        el.removeEventListener("playing", stopEarly);
+        // Restaura depois que o pause já foi processado.
+        setTimeout(() => { el.muted = muted; el.volume = volume; }, 300);
+      };
+      const p = origPlay.apply(el, arguments);
+      capture(el, req, restore);
       return p;
     }
     waitForSrc(this, 5000).then((src) => { if (src) lastSrc = src; });
@@ -88,6 +99,7 @@
         }
       }, 20000);
       pendingCapture = { id, timer };
+      reply({ type: "armed", id });
     } else if (type === "last-played") {
       if (!lastSrc) return reply({ type: "error", id, error: "Nenhum áudio tocado ainda. Dê play em um áudio primeiro." });
       try {

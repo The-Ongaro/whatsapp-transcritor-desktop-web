@@ -15,6 +15,7 @@
 }
 .wt-btn:hover { background: rgba(255, 255, 255, 0.9); }
 .wt-btn:disabled { opacity: 0.5; cursor: wait; }
+.wt-btn.wt-redo { font-size: 11px; opacity: 0.7; }
 
 .wt-result {
   position: relative;
