@@ -24,10 +24,25 @@ SHIM = r"""
   if (window.__wtInstalled) return;
   window.__wtInstalled = true;
 
-  const pending = new Map();
-  window.__wtResolve = (id, res) => {
-    const cb = pending.get(id);
-    if (cb) { pending.delete(id); cb(res); }
+  // Sem o servidor rodando, ninguém recebe o pedido: sem confirmação (__wtAck) a tempo,
+  // responde com erro em vez de deixar o botão esperando para sempre.
+  const ACK_TIMEOUT = 5000;
+  const OFFLINE = "Servidor local desligado. Rode \"npm start\" na pasta do projeto e tente de novo.";
+  const pending = new Map(); // id -> { resolve, timer }
+  const finish = (id, res) => {
+    const p = pending.get(id);
+    if (p) { pending.delete(id); clearTimeout(p.timer); p.resolve(res); }
+  };
+  window.__wtResolve = finish;
+  window.__wtAck = (id) => {
+    const p = pending.get(id);
+    if (p) clearTimeout(p.timer);
+  };
+  // Chamado pela ponte ao (re)conectar: pedidos da conexão anterior nunca terão resposta.
+  window.__wtReset = () => {
+    for (const id of [...pending.keys()]) {
+      finish(id, { ok: false, error: "A conexão com o servidor caiu. Tente de novo." });
+    }
   };
 
   const PREFIX = "wt:";
@@ -37,8 +52,13 @@ SHIM = r"""
       sendMessage(msg) {
         return new Promise((resolve) => {
           const id = "r" + Date.now() + Math.random().toString(36).slice(2);
-          pending.set(id, resolve);
-          window.%(binding)s(JSON.stringify({ id, msg }));
+          const timer = setTimeout(() => finish(id, { ok: false, error: OFFLINE }), ACK_TIMEOUT);
+          pending.set(id, { resolve, timer });
+          try {
+            window.%(binding)s(JSON.stringify({ id, msg }));
+          } catch (_) {
+            finish(id, { ok: false, error: OFFLINE });
+          }
         });
       },
     },
@@ -148,11 +168,20 @@ class Bridge:
             self.send("Runtime.addBinding", name=BINDING)
             self.send("Page.addScriptToEvaluateOnNewDocument", source=bundle)
             self.send("Runtime.evaluate", expression=bundle)
+            # Libera botões que ficaram esperando enquanto o servidor estava desligado.
+            self.send("Runtime.evaluate", expression="window.__wtReset && window.__wtReset()")
             self.log_state("connected", "WhatsApp Desktop conectado: botões injetados no app.")
             for raw in ws:
                 ev = json.loads(raw)
                 if ev.get("method") == "Runtime.bindingCalled" and ev["params"]["name"] == BINDING:
                     p = ev["params"]
+                    # Confirma o recebimento na hora; a transcrição em si pode demorar.
+                    req_id = json.loads(p["payload"])["id"]
+                    self.send(
+                        "Runtime.evaluate",
+                        expression=f"window.__wtAck && window.__wtAck({json.dumps(req_id)})",
+                        contextId=p["executionContextId"],
+                    )
                     threading.Thread(
                         target=self.handle, args=(p["payload"], p["executionContextId"]), daemon=True
                     ).start()
