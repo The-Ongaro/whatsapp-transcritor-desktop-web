@@ -38,7 +38,7 @@ O comando confere se o Python 3.12 está instalado, cria o `server\.venv`, insta
 e testa o resultado. Ele termina com **"Instalação concluída!"**. Se der erro, a mensagem explica
 o que fazer, e é só rodar `npm run setup` de novo depois.
 
-Na primeira vez que você rodar `npm start`, o modelo do Whisper (~1,5 GB) será baixado.
+Na primeira vez que você rodar `npm start`, o modelo do Whisper (~500 MB) será baixado.
 Isso acontece uma vez só.
 
 ### Problemas comuns
@@ -130,11 +130,11 @@ Nela, o texto não fica salvo.
 
 ## Configuração (variáveis de ambiente)
 
-No PowerShell: `$env:WT_MODEL="small"; npm start`
+No PowerShell: `$env:WT_MODEL="large-v3-turbo"; npm start`
 
 | Variável        | Padrão           | Observação |
 |-----------------|------------------|------------|
-| `WT_MODEL`      | `large-v3-turbo` | `small` é bem mais rápido, com qualidade menor |
+| `WT_MODEL`      | `small`          | `large-v3-turbo` tem qualidade melhor, mas é mais lento e usa mais RAM |
 | `WT_LANGUAGE`   | `pt`             | vazio = detecção automática |
 | `WT_THREADS`    | nº de núcleos    | |
 | `WT_PROMPT`     | (vazio)          | texto de contexto para o Whisper; pode fazer o modelo inventar frases |

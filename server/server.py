@@ -18,7 +18,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from faster_whisper import WhisperModel
 
-DEFAULT_MODEL = os.environ.get("WT_MODEL", "large-v3-turbo")
+DEFAULT_MODEL = os.environ.get("WT_MODEL", "small")
 ALLOWED_MODELS = {"small", "medium", "large-v3-turbo", "large-v3"}
 LANGUAGE = os.environ.get("WT_LANGUAGE", "pt")
 CPU_THREADS = int(os.environ.get("WT_THREADS", str(os.cpu_count() or 4)))
